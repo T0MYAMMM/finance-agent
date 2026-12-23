@@ -11,6 +11,9 @@ from .client import DoeeddClient
 from .formatting import MONTH_ABBREVIATIONS, idr, idr_short, percent, short_date
 
 KIND_ORDER = ("income", "need", "want", "saving")
+# The parts of doeedd's home report the assistant uses. ``home`` output goes into the LLM prompt,
+# so fields the API adds later stay out until they are listed here.
+HOME_FIELDS = ("today", "payday", "month", "net_worth")
 
 
 def context(client: DoeeddClient, aliases: AliasStore, today: date) -> dict[str, Any]:
@@ -59,7 +62,8 @@ def home(client: DoeeddClient, today: date) -> dict[str, Any]:
         progress = net_worth["goal_progress"]
         goal = f" ({percent(progress)} of goal)" if progress is not None else ""
         lines.append(f"🏦 Net worth {idr_short(net_worth['total'])}{goal}")
-    return {"status": "ok", "reply": "\n".join(lines), "data": data}
+    trimmed = {field: data[field] for field in HOME_FIELDS if field in data}
+    return {"status": "ok", "reply": "\n".join(lines), "data": trimmed}
 
 
 def monthly(
