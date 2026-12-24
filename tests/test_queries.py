@@ -92,6 +92,36 @@ def test_home_with_a_plan_shows_what_is_left() -> None:
     assert "left" in reply
 
 
+def test_home_passes_the_fields_it_uses_through_unchanged() -> None:
+    client = FakeReports(2_000_000)
+    report = client.report_home(TODAY)
+    data = queries.home(client, TODAY)["data"]  # type: ignore[arg-type]
+    assert data == {field: report[field] for field in ("today", "payday", "month", "net_worth")}
+
+
+def test_home_drops_report_fields_outside_the_allow_list() -> None:
+    class ExtendedReports(FakeReports):
+        """The home report with the fields newer doeedd versions add."""
+
+        def report_home(self, today: date) -> dict[str, Any]:
+            return {
+                **super().report_home(today),
+                "tracking": {"days": [{"date": "2026-09-14", "count": 2}]},
+                "budget_history": [{"month": "2026-08", "usage": 0.9}],
+                "target": {"name": "Sample goal", "progress": 0.5},
+                "top_places": [{"merchant": "Tomoro", "total": 10_000}],
+                "total_balance": 100_000,
+                "has_transactions": True,
+                "regular_payments": [],
+                "some_future_field": "x",
+            }
+
+    old = queries.home(FakeReports(2_000_000), TODAY)  # type: ignore[arg-type]
+    new = queries.home(ExtendedReports(2_000_000), TODAY)  # type: ignore[arg-type]
+    assert set(new["data"]) == {"today", "payday", "month", "net_worth"}
+    assert new == old
+
+
 def test_monthly_single_category_overview_and_unknown_name() -> None:
     client = FakeReports()
     food = queries.monthly(client, 2026, 9, "food")  # type: ignore[arg-type]
